@@ -2,6 +2,8 @@
 
 ### Security
 
+
+- Bump vite to 8.4.3 (via lockfile refresh) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 - **Every id that reaches a request path is validated, including in the
   SDK-backed tools.** Only the REST-helper tools checked path ids. The SDK
   builds paths such as `/tickets/<id>/comment` with no encoding and `fetch`
