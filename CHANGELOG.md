@@ -248,6 +248,7 @@
   shows cc, subject and the message body. `invoice_id` must be a positive
   integer. See "Write confirmation" above for what `confirm` does and does not
   enforce.
+- Release images are now signed with cosign keyless signing (Sigstore, GitHub OIDC), by digest. The release workflow pin moves to `WYRE-AI/reusable-workflows@4c8ca03`, and the caller grants `actions: read` where it was missing. See "Verifying the image" in the README.
 
 ### Fixed
 
