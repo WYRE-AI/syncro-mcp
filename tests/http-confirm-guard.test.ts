@@ -15,7 +15,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startHttpTransport } from "../src/index.js";
 
-const S2S_SECRET = "s2s-confirm-guard-test-4b1d";
+const S2S_SECRET = "s2s-confirm-guard-test-signing-key-4b1d";
 const API_KEY = "gateway-api-key-6e0f";
 
 const ENV_KEYS = [

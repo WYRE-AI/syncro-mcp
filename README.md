@@ -7,8 +7,6 @@ A Model Context Protocol (MCP) server for Syncro MSP, implementing a decision tr
 
 [![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/WYRE-AI/syncro-mcp/tree/main)
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/WYRE-AI/syncro-mcp)
-
 > **Operator note — GitHub Packages authentication (required for one-click deploys).**
 > This server depends on the private `@wyre-ai/node-syncro` SDK, which is
 > hosted on **GitHub Packages**. GitHub Packages requires an authentication token
@@ -21,6 +19,47 @@ A Model Context Protocol (MCP) server for Syncro MSP, implementing a decision tr
 > - **DigitalOcean App Platform** — set a **build-time** secret named `GITHUB_TOKEN` to your PAT.
 >
 > For local `npm install`, run `export NODE_AUTH_TOKEN=$(gh auth token)` first.
+
+## Deployment models
+
+### Behind Conduit (supported)
+
+Conduit runs `syncro-mcp` as a container sidecar and calls it through the Conduit gateway.
+The gateway signs every `/mcp` request with `X-Gateway-S2S` using the sidecar’s own
+`CONDUIT_S2S_SECRET`. This is the supported production path.
+Behind Conduit, `CONDUIT_S2S_SECRET` is the per-vendor key Conduit issues, not a shared master secret.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http` and provide a real `CONDUIT_S2S_SECRET`. Every `/mcp` request
+must carry a valid `X-Gateway-S2S` header signed with that secret. Use
+`AUTH_MODE=gateway` (the container default) for per-request `X-Syncro-API-Key` and
+optional `X-Syncro-Subdomain` headers, or `AUTH_MODE=env` for `SYNCRO_API_KEY` and
+optional `SYNCRO_SUBDOMAIN`.
+
+The HTTP server refuses to start with a missing or known placeholder secret.
+For local development only, `MCP_ALLOW_INSECURE_DEV=1` permits an empty secret
+and forces the server to bind to `127.0.0.1`. Placeholders are always rejected.
+
+### Self-hosted Cloudflare Worker (not supported for production)
+
+[`wrangler.json`](wrangler.json) points to [`src/worker.ts`](src/worker.ts).
+Set `CONDUIT_S2S_SECRET` as a Worker secret of at least 32 characters.
+Every `/mcp` request except OPTIONS preflight must carry a valid `X-Gateway-S2S`
+header signed with that secret, whether `AUTH_MODE` is `env` (the default) or
+`gateway`. A missing, short, or placeholder secret returns 503. A missing, invalid, or
+expired signature returns 401. For local development only, `MCP_ALLOW_INSECURE_DEV=1`
+permits an empty secret. Short secrets and placeholders still return 503, and
+a configured signing key still requires a valid signature.
+
+The Worker omits `Access-Control-Allow-Origin` by default. Set `CORS_ALLOWED_ORIGINS`
+to a comma-separated list of exact origins to allow browser access from those origins.
+The Deploy to Cloudflare button has been removed because it did not prompt for
+`CONDUIT_S2S_SECRET`.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
 
 ## Features
 
@@ -115,7 +154,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `MCP_HTTP_HOST` | No | Bind address when `MCP_TRANSPORT=http` and `CONDUIT_S2S_SECRET` is set. Defaults to `127.0.0.1` when unset. The container image sets `0.0.0.0`. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
 
-`/health` stays unauthenticated and does not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
+`/health` is a health check (no credentials required) and does not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
 
 ### HTTP authentication
 
