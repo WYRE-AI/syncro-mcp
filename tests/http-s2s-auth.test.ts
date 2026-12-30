@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startHttpTransport } from "../src/index.js";
 import { credentialStore } from "../src/utils/credential-store.js";
 
-const S2S_SECRET = "s2s-do-not-log-7f3a";
+const S2S_SECRET = "s2s-http-signing-key-do-not-log-7f3a";
 const ENV_API_KEY = "env-api-key-must-not-be-used";
 const ENV_SUBDOMAIN = "env-subdomain-sentinel";
 const HEADER_API_KEY = "header-api-key-9c2e";
@@ -159,6 +159,17 @@ beforeEach(() => {
 });
 
 describe("HTTP startup", () => {
+  it("refuses to start with an invalid AUTH_MODE", async () => {
+    process.env.CONDUIT_S2S_SECRET = S2S_SECRET;
+    process.env.AUTH_MODE = "gatway";
+    const logs = captureStderr();
+    const exit = exitSpy();
+    await expect(startHttpTransport()).rejects.toThrow("process.exit:1");
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(logs.text()).toContain('Invalid AUTH_MODE: expected "env" or "gateway".');
+    assertNoSecrets(logs.text());
+  });
+
   it("refuses to start when CONDUIT_S2S_SECRET is empty", async () => {
     const logs = captureStderr();
     const exit = exitSpy();
@@ -355,7 +366,7 @@ describe("HTTP /mcp authentication", () => {
         method: "POST",
         path: "/mcp",
         headers: mcpHeaders({
-          "x-gateway-s2s": mintS2sHeader("wrong-secret"),
+          "x-gateway-s2s": mintS2sHeader("wrong-" + S2S_SECRET),
           "x-syncro-api-key": HEADER_API_KEY,
         }),
         body: statusCall,
@@ -461,8 +472,9 @@ describe("HTTP /mcp authentication", () => {
     expect(runSpy).not.toHaveBeenCalled();
   });
 
-  it("uses env credentials in AUTH_MODE=env after a valid S2S header", async () => {
-    process.env.AUTH_MODE = "env";
+  it.each([undefined, "", "env"])("uses env credentials after valid S2S with AUTH_MODE=%s", async (mode) => {
+    if (mode === undefined) delete process.env.AUTH_MODE;
+    else process.env.AUTH_MODE = mode;
     const runSpy = vi.spyOn(credentialStore, "run");
     const server = await listen();
     const response = await sendHttp({

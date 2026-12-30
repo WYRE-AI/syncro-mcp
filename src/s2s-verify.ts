@@ -25,6 +25,35 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /** Request header carrying the S2S proof. Node lowercases incoming header names. */
 export const S2S_HEADER = "x-gateway-s2s";
 
+/**
+ * Public example values. A copied placeholder must not verify X-Gateway-S2S
+ * and must not count as "the secret is set".
+ */
+const KNOWN_PLACEHOLDER_SECRETS = new Set([
+  "replace-with-a-real-secret",
+  "your-s2s-secret",
+  "your-secret",
+  "changeme",
+  "change-me",
+  "placeholder",
+  "secret",
+  "example",
+  "replace-me",
+  "s2s-secret",
+]);
+
+/** Unresolved MCPB/DXT injection, e.g. `${user_config.conduit_s2s_secret}`. */
+const CONFIG_PLACEHOLDER = /^\$\{.*\}$/;
+
+/**
+ * Checks whether the value is a known placeholder (case-insensitive) or an
+ * unresolved config placeholder. Callers must trim the value before passing it.
+ * This function does not check the minimum secret length.
+ */
+export function isKnownPlaceholderSecret(secret: string): boolean {
+  return KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase()) || CONFIG_PLACEHOLDER.test(secret);
+}
+
 const HEADER_VALUE_RE = /^t=(\d{1,15}),v1=([0-9a-f]{64})$/;
 
 export function verifyS2sHeader(
