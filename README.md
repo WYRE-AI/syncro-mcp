@@ -31,7 +31,8 @@ Behind Conduit, `CONDUIT_S2S_SECRET` is the per-vendor key Conduit issues, not a
 
 ### Self-hosted Node container (supported, with S2S)
 
-Set `MCP_TRANSPORT=http` and provide a real `CONDUIT_S2S_SECRET`. Every `/mcp` request
+Set `MCP_TRANSPORT=http` and provide a `CONDUIT_S2S_SECRET` of at least 32 characters
+after trimming whitespace. Every `/mcp` request
 must carry a valid `X-Gateway-S2S` header signed with that secret. Use
 `AUTH_MODE=gateway` (the container default) for per-request `X-Syncro-API-Key` and
 optional `X-Syncro-Subdomain` headers, or `AUTH_MODE=env` for `SYNCRO_API_KEY` and
@@ -39,7 +40,7 @@ optional `SYNCRO_SUBDOMAIN`.
 
 The HTTP server refuses to start with a missing or known placeholder secret.
 For local development only, `MCP_ALLOW_INSECURE_DEV=1` permits an empty secret
-and forces the server to bind to `127.0.0.1`. Placeholders are always rejected.
+and forces the server to bind to `127.0.0.1`. Placeholders and short non-empty secrets are always rejected.
 
 ### Self-hosted Cloudflare Worker (not supported for production)
 
@@ -149,8 +150,8 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `SYNCRO_SUBDOMAIN` | No | Your Syncro subdomain, for example `acme` for `acme.syncromsp.com`. Letters, digits and hyphens only; a host name or URL is rejected before any request is sent. |
 | `MCP_TRANSPORT` | No | `stdio` (default) or `http` |
 | `AUTH_MODE` | No | `gateway` (Docker image and Compose default) or `env`. Gateway mode requires `X-Syncro-API-Key` on each `/mcp` request and never falls back to `SYNCRO_*`. `env` uses those variables only after S2S auth succeeds. |
-| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret. The HTTP server logs an error and exits non-zero when this is empty or a known placeholder (`changeme`, `your-s2s-secret`, `replace-with-a-real-secret`, `secret`, an unresolved `${...}` value, and the other example strings). Compose will not start without it. Never commit a real value. Generate one with `openssl rand -hex 32`. |
-| `MCP_ALLOW_INSECURE_DEV` | No | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and binds `127.0.0.1` only. A wider `MCP_HTTP_HOST` (including `0.0.0.0`) is ignored and the override is logged. A known placeholder secret still refuses to start. |
+| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret. The HTTP server logs an error and exits non-zero when this is empty, shorter than 32 characters after trimming, or a known placeholder (`changeme`, `your-s2s-secret`, `replace-with-a-real-secret`, `secret`, an unresolved `${...}` value, and the other example strings). Compose will not start without it. Never commit a real value. Generate one with `openssl rand -hex 32`. |
+| `MCP_ALLOW_INSECURE_DEV` | No | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and binds `127.0.0.1` only. A wider `MCP_HTTP_HOST` (including `0.0.0.0`) is ignored and the override is logged. The server still rejects placeholders and short non-empty secrets. |
 | `MCP_HTTP_HOST` | No | Bind address when `MCP_TRANSPORT=http` and `CONDUIT_S2S_SECRET` is set. Defaults to `127.0.0.1` when unset. The container image sets `0.0.0.0`. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
 
