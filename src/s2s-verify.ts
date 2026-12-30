@@ -45,6 +45,11 @@ const KNOWN_PLACEHOLDER_SECRETS = new Set([
 /** Unresolved MCPB/DXT injection, e.g. `${user_config.conduit_s2s_secret}`. */
 const CONFIG_PLACEHOLDER = /^\$\{.*\}$/;
 
+/**
+ * Checks whether the value is a known placeholder (case-insensitive) or an
+ * unresolved config placeholder. Callers must trim the value before passing it.
+ * This function does not check the minimum secret length.
+ */
 export function isKnownPlaceholderSecret(secret: string): boolean {
   return KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase()) || CONFIG_PLACEHOLDER.test(secret);
 }
