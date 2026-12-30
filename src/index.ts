@@ -37,6 +37,10 @@ import { runWithClientScope, bindClientScope } from "./utils/client.js";
 import { isKnownPlaceholderSecret, verifyS2sHeader, S2S_HEADER } from "./s2s-verify.js";
 
 const LOOPBACK_HOST = "127.0.0.1";
+const MIN_S2S_SECRET_LENGTH = 32;
+const SHORT_S2S_SECRET_ERROR =
+  `Refusing to start HTTP transport: CONDUIT_S2S_SECRET is shorter than ${MIN_S2S_SECRET_LENGTH} characters. ` +
+  "Generate a secret with `openssl rand -hex 32` and set CONDUIT_S2S_SECRET to that value.";
 
 /** Hosts the insecure-dev bypass may be asked to bind. The listener is still 127.0.0.1. */
 function isLoopbackBindHost(host: string): boolean {
@@ -79,6 +83,10 @@ function resolveHttpS2s(configuredHost: string): { secret: string; host: string 
         "Generate a secret with `openssl rand -hex 32` and set CONDUIT_S2S_SECRET to that value. " +
         "Known placeholders are rejected even when MCP_ALLOW_INSECURE_DEV=1."
     );
+  }
+
+  if (raw && raw.length < MIN_S2S_SECRET_LENGTH) {
+    refuseHttpStart(SHORT_S2S_SECRET_ERROR);
   }
 
   if (!raw) {

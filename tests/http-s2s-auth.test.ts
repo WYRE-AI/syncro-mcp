@@ -1,8 +1,8 @@
 /**
  * HTTP transport fails closed (CWE-306).
  *
- * Startup refuses to listen when CONDUIT_S2S_SECRET is empty or a known
- * placeholder. MCP_ALLOW_INSECURE_DEV=1 is the only bypass, and it binds
+ * HTTP requires a non-placeholder secret of at least 32 characters.
+ * MCP_ALLOW_INSECURE_DEV=1 permits only an empty secret as an exception and binds
  * 127.0.0.1 only. Gateway-mode /mcp requests without credential headers
  * are 401 and must not use SYNCRO_* from the process environment.
  */
@@ -260,6 +260,31 @@ describe("HTTP startup", () => {
       }
     },
   );
+
+  it.each([false, true])(
+    "refuses a 31-character secret after trimming (insecure dev enabled = %s)",
+    async (dev) => {
+      const secret = "x".repeat(31);
+      process.env.CONDUIT_S2S_SECRET = dev ? ` ${secret} ` : secret;
+      if (dev) process.env.MCP_ALLOW_INSECURE_DEV = "1";
+      const logs = captureStderr();
+      const exit = exitSpy();
+      try {
+        await expect(startHttpTransport()).rejects.toThrow("process.exit:1");
+        expect(logs.text()).toContain("CONDUIT_S2S_SECRET is shorter than 32 characters");
+        expect(logs.text()).not.toContain(secret);
+      } finally {
+        exit.mockRestore();
+        logs.restore();
+      }
+    }
+  );
+
+  it("starts with a 32-character secret", async () => {
+    process.env.CONDUIT_S2S_SECRET = "x".repeat(32);
+    const server = await listen();
+    expect(server.address).toBe("127.0.0.1");
+  });
 
   it("allows startup with a warning when MCP_ALLOW_INSECURE_DEV=1", async () => {
     process.env.MCP_ALLOW_INSECURE_DEV = "1";
